@@ -15,12 +15,15 @@ func New() *Cache { return &Cache{items: make(map[string]*secretbuild.Secret)} }
 
 func (c *Cache) BuildAndStore(id string, fail bool) error {
 	secret, err := secretbuild.Build(id, fail)
-	if secret != nil {
-		c.mu.Lock()
-		c.items[id] = secret
-		c.mu.Unlock()
+	// 仅在构建成功时写入缓存：失败的半成品绝不落地，
+	// 既保证失败对象不可被 Get 查到，也避免污染后续其它密钥的构建。
+	if err != nil {
+		return err
 	}
-	return err
+	c.mu.Lock()
+	c.items[id] = secret
+	c.mu.Unlock()
+	return nil
 }
 
 func (c *Cache) Get(id string) (*secretbuild.Secret, bool) {

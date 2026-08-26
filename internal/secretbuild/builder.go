@@ -11,6 +11,8 @@ func Build(id string, fail bool) (result *Secret, err error) {
 	result = &Secret{ID: id}
 	defer func() {
 		if recovered := recover(); recovered != nil {
+			// 构建中途失败：丢弃半成品，绝不把只有 ID 的 Secret 泄漏给调用方。
+			result = nil
 			err = fmt.Errorf("build secret: %v", recovered)
 		}
 	}()
