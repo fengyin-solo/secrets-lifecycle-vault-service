@@ -27,9 +27,16 @@ func (s *Store) Start(secretID string) int {
 	return next
 }
 
+// Update 更新指定 attempt 的轮换状态。
+// 晚到的旧回调（attempt 早于当前 attempt）不得覆盖新状态：直接返回 false 且不写入，
+// 确保 Detail（current）与 Listed（cache）都只反映最新的轮换结果。
 func (s *Store) Update(secretID string, attempt int, status string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	cur := s.current[secretID]
+	if attempt < cur.Attempt {
+		return false
+	}
 	state := State{Attempt: attempt, Status: status}
 	s.current[secretID] = state
 	s.cache[secretID] = state
