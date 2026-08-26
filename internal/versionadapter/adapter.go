@@ -1,6 +1,9 @@
 package versionadapter
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 type RejectedError struct{ Reason string }
 
@@ -22,6 +25,11 @@ func (a Adapter) Apply(value string) error {
 		return fmt.Errorf("missing backend")
 	}
 	if err := a.Backend.Apply(value); err != nil {
+		// 下游拒绝属于永久失败，必须原样透传，不能被当成临时失败重试。
+		var rejected *RejectedError
+		if errors.As(err, &rejected) {
+			return err
+		}
 		return &TransientError{Cause: fmt.Errorf("backend apply: %s", err)}
 	}
 	return nil
